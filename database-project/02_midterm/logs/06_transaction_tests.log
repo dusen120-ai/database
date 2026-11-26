@@ -1,0 +1,111 @@
+SET
+=== T1. 기부 연계 판매 전체 흐름: 등록 → 거래 확정 → 구매자 후기 → 포인트 적립 → 리워드 교환
+BEGIN
+INSERT 0 1
+-- (1) 18,000원에 거래 확정 → 기부액 = 18000 × 30% = 5,400원이어야 함
+ 상품상태 | final_price | 기부액 |    기부처     
+----------+-------------+--------+---------------
+ SOLD     |       18000 |   5400 | 관악 푸드뱅크
+
+-- (2) 판매자 후기만 있을 때는 포인트가 생기면 안 됨
+ review_id 
+-----------
+        55
+
+ 적립건수 
+----------
+        0
+
+-- (3) 구매자 후기 등록 → 판매자에게 기부액의 10% = 540P 적립
+ review_id 
+-----------
+        56
+
+ member_id | amount |  reason  
+-----------+--------+----------
+         5 |    540 | DONATION
+
+-- (4) 판매자 잔액 확인 후 아메리카노 쿠폰(300P) 교환 → 잔액 −300, 재고 −1
+ 교환전잔액 
+------------
+        640
+
+ 교환전재고 
+------------
+         14
+
+ exchange_id 
+-------------
+           7
+
+ 교환후잔액 
+------------
+        340
+
+ 교환후재고 
+------------
+         13
+
+ROLLBACK
+=== T2. 원자성: 거래 확정의 "마지막 단계"(기부 INSERT)에서 오류가 나면 앞 단계(trade INSERT, item UPDATE)도 취소되는가
+-- 실험용으로 기부액 1,000원 미만만 허용하는 임시 CHECK를 걸고, 기부액 2,000원이 나오는 거래를 확정
+BEGIN
+INSERT 0 1
+ALTER TABLE
+SAVEPOINT
+psql:sql/06_transaction_tests.sql:43: ERROR:  new row for relation "donation" violates check constraint "tmp_force_fail"
+DETAIL:  Failing row contains (12, 39, 1, 5, 2000, 2026-11-26 01:33:02.127995).
+CONTEXT:  SQL statement "INSERT INTO donation(trade_id, org_id, member_id, amount)
+            VALUES (v_trade, v_item.org_id, v_item.seller_id, v_amt)"
+PL/pgSQL function confirm_trade(integer,integer,integer,integer) line 30 at SQL statement
+ROLLBACK
+-- 결과: 상품은 ON_SALE 그대로, 거래·기부 0건이어야 함
+       title        | status  | 거래건수 | 기부건수 
+--------------------+---------+----------+----------
+ [T2] 원자성 테스트 | ON_SALE |        0 |        0
+
+ROLLBACK
+=== T3. 거래 취소 후 다른 구매자와 재거래 (1차 설계의 trade.item_id UNIQUE로는 실패하던 시나리오)
+BEGIN
+INSERT 0 1
+ cancel_trade 
+--------------
+ 
+
+ trade_id | buyer_id | final_price |  status  | 기부액 
+----------+----------+-------------+----------+--------
+       40 |        6 |       30000 | CANCELED |       
+       41 |        7 |       28000 | DONE     |   2800
+
+ROLLBACK
+-- [비교] 1차 설계(item_id UNIQUE)로 되돌려 같은 시나리오 실행 → 재거래에서 오류
+BEGIN
+DROP INDEX
+ALTER TABLE
+INSERT 0 1
+ cancel_trade 
+--------------
+ 
+
+psql:sql/06_transaction_tests.sql:73: ERROR:  duplicate key value violates unique constraint "trade_item_id_key"
+DETAIL:  Key (item_id)=(91) already exists.
+CONTEXT:  SQL statement "INSERT INTO trade(item_id, buyer_id, spot_id, final_price)
+    VALUES (p_item, p_buyer, p_spot, p_final_price)
+    RETURNING trade_id"
+PL/pgSQL function confirm_trade(integer,integer,integer,integer) line 20 at SQL statement
+ROLLBACK
+=== T4. 포인트가 지급된 거래는 취소 차단 (포인트 회수 로직이 아직 없으므로 임시 방어)
+BEGIN
+psql:sql/06_transaction_tests.sql:80: ERROR:  포인트가 이미 지급된 거래는 취소할 수 없습니다 (관리자 처리 필요)
+CONTEXT:  PL/pgSQL function cancel_trade(integer) line 8 at RAISE
+ROLLBACK
+=== T5. 데이터 정합성 점검 쿼리 (0건이어야 정상)
+                점검                | 건수 
+------------------------------------+------
+ 판매완료인데 유효 거래가 없는 상품 |    0
+ 기부 연계 거래인데 기부 내역 없음  |    0
+ 기부액 ≠ 최종가 × 기부비율         |    0
+ 잔액이 음수인 회원                 |    0
+ 교환 기록과 차감 기록 불일치       |    0
+ 구매자 후기 없이 지급된 포인트     |    0
+

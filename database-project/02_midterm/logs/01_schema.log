@@ -1,0 +1,25 @@
+psql:sql/01_schema.sql:7: NOTICE:  drop cascades to 24 other objects
+DETAIL:  drop cascades to table recampus.department
+drop cascades to table recampus.member
+drop cascades to table recampus.trade_spot
+drop cascades to table recampus.donation_org
+drop cascades to table recampus.category
+drop cascades to table recampus.item
+drop cascades to table recampus.item_image
+drop cascades to table recampus.wishlist
+drop cascades to table recampus.chat_room
+drop cascades to table recampus.chat_message
+drop cascades to table recampus.trade
+drop cascades to table recampus.review
+drop cascades to table recampus.donation
+drop cascades to table recampus.report
+drop cascades to table recampus.reward
+drop cascades to table recampus.reward_exchange
+drop cascades to table recampus.point_history
+drop cascades to view recampus.v_member_point
+drop cascades to view recampus.v_member_trust
+drop cascades to view recampus.v_item_list
+drop cascades to function recampus.confirm_trade(integer,integer,integer,integer)
+drop cascades to function recampus.write_review(integer,integer,integer,text)
+drop cascades to function recampus.exchange_reward(integer,integer)
+drop cascades to function recampus.cancel_trade(integer)

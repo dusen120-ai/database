@@ -1,0 +1,87 @@
+SET
+ setseed 
+---------
+ 
+
+INSERT 0 100000
+INSERT 0 5000
+psql:sql/08_index_explain.sql:19: ERROR:  insert or update on table "chat_message" violates foreign key constraint "chat_message_room_id_fkey"
+DETAIL:  Key (room_id)=(56) is not present in table "chat_room".
+ANALYZE
+ 상품수 | 메시지수 
+--------+----------
+ 100080 |      344
+
+##### E1. 카테고리 필터 + 판매중 + 최신순 20개 (상품 목록 화면)
+--- 인덱스 있음
+                                          QUERY PLAN                                           
+-----------------------------------------------------------------------------------------------
+ Limit (actual time=0.022..0.102 rows=20 loops=1)
+   ->  Index Scan using idx_item_created_at on item (actual time=0.021..0.099 rows=20 loops=1)
+         Filter: ((category_id = 9) AND ((status)::text = 'ON_SALE'::text))
+         Rows Removed by Filter: 542
+ Planning Time: 0.145 ms
+ Execution Time: 0.114 ms
+
+BEGIN
+DROP INDEX
+DROP INDEX
+--- 인덱스 없음 (트랜잭션 안에서만 삭제 후 ROLLBACK)
+                                    QUERY PLAN                                    
+----------------------------------------------------------------------------------
+ Limit (actual time=6.834..6.837 rows=20 loops=1)
+   ->  Sort (actual time=6.833..6.835 rows=20 loops=1)
+         Sort Key: created_at DESC
+         Sort Method: top-N heapsort  Memory: 27kB
+         ->  Seq Scan on item (actual time=0.006..6.373 rows=3337 loops=1)
+               Filter: ((category_id = 9) AND ((status)::text = 'ON_SALE'::text))
+               Rows Removed by Filter: 96743
+ Planning Time: 0.057 ms
+ Execution Time: 6.851 ms
+
+ROLLBACK
+--- 개선안: (category_id, status, created_at DESC) 3열 복합 인덱스 (실험 후 ROLLBACK)
+BEGIN
+CREATE INDEX
+                                              QUERY PLAN                                               
+-------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.031..0.045 rows=20 loops=1)
+   ->  Index Scan using idx_item_cat_status_created on item (actual time=0.030..0.043 rows=20 loops=1)
+         Index Cond: ((category_id = 9) AND ((status)::text = 'ON_SALE'::text))
+ Planning Time: 0.189 ms
+ Execution Time: 0.059 ms
+
+ROLLBACK
+##### E2. 채팅방 하나의 대화를 시간순으로 (채팅 화면)
+--- 인덱스 있음
+                                            QUERY PLAN                                            
+--------------------------------------------------------------------------------------------------
+ Index Scan using idx_chat_message_room on chat_message (actual time=0.137..0.137 rows=0 loops=1)
+   Index Cond: (room_id = 77)
+ Planning Time: 0.068 ms
+ Execution Time: 0.145 ms
+
+BEGIN
+DROP INDEX
+--- 인덱스 없음
+                                QUERY PLAN                                
+--------------------------------------------------------------------------
+ Sort (actual time=7.443..7.444 rows=0 loops=1)
+   Sort Key: sent_at
+   Sort Method: quicksort  Memory: 25kB
+   ->  Seq Scan on chat_message (actual time=7.440..7.440 rows=0 loops=1)
+         Filter: (room_id = 77)
+         Rows Removed by Filter: 344
+ Planning Time: 0.044 ms
+ Execution Time: 7.454 ms
+
+ROLLBACK
+##### E3. 키워드 부분 검색 (ILIKE 냉장고 포함) : B-tree 인덱스를 쓸 수 없는 경우
+                                       QUERY PLAN                                        
+-----------------------------------------------------------------------------------------
+ Seq Scan on item (actual time=0.012..32.145 rows=1 loops=1)
+   Filter: (((title)::text ~~* '%냉장고%'::text) AND ((status)::text <> 'HIDDEN'::text))
+   Rows Removed by Filter: 100079
+ Planning Time: 0.121 ms
+ Execution Time: 32.154 ms
+

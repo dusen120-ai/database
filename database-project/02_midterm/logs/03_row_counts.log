@@ -1,0 +1,22 @@
+SET
+     테이블      | 행수 
+-----------------+------
+ category        |   17
+ chat_message    |  344
+ chat_room       |   55
+ department      |    8
+ donation        |    8
+ donation_org    |    4
+ item            |   80
+ item_image      |  209
+ member          |   30
+ point_history   |   18
+ report          |    4
+ review          |   51
+ reward          |    4
+ reward_exchange |    6
+ trade           |   35
+ trade_spot      |    6
+ wishlist        |  267
+(17 rows)
+

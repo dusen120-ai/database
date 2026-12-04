@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block body %}
+<div class="grid" style="grid-template-columns:1fr 1fr">
+<div class="card"><h2>월별 추이</h2><img src="/fig/f1_monthly.png" style="width:100%"></div>
+<div class="card"><h2>기부처별 누적 기부액</h2><table><tr><th>기부처</th><th>건수</th><th>금액</th></tr>
+{% for r in d.donation_by_org %}<tr><td>{{ r.org }}</td><td>{{ r.cnt }}</td><td>{{ "{:,}".format(r.amount) }}원</td></tr>{% endfor %}</table></div>
+<div class="card"><h2>거래 유형별 성사율</h2><table><tr><th>유형</th><th>등록</th><th>거래</th><th>성사율</th></tr>
+{% for r in d.type_rate %}<tr><td>{{ TYPE_KO[r.trade_type] }}</td><td>{{ r.listed }}</td><td>{{ r.traded }}</td><td>{{ r.rate }}%</td></tr>{% endfor %}</table></div>
+<div class="card"><h2>나눔 포인트 랭킹</h2><table><tr><th>회원</th><th>적립</th><th>사용</th><th>잔액</th></tr>
+{% for r in d.point_rank %}<tr><td>{{ r.nickname }}</td><td>{{ r.total_earned }}</td><td>{{ r.total_used }}</td><td>{{ r.balance }}</td></tr>{% endfor %}</table></div>
+</div>{% endblock %}

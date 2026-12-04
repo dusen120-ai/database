@@ -1,0 +1,17 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.2.0, pluggy-1.6.0 -- /usr/local/bin/python3
+cachedir: .pytest_cache
+rootdir: /home/claude/database/database-project/03_final
+plugins: anyio-4.15.1
+collecting ... collected 8 items
+
+app/tests/test_service.py::test_full_flow_donation_sale PASSED           [ 12%]
+app/tests/test_service.py::test_business_errors_become_messages PASSED   [ 25%]
+app/tests/test_service.py::test_check_constraint_reaches_app PASSED      [ 37%]
+app/tests/test_service.py::test_trigger_blocks_outsider_message PASSED   [ 50%]
+app/tests/test_service.py::test_app_role_cannot_bypass_functions PASSED  [ 62%]
+app/tests/test_service.py::test_search_is_parameterized PASSED           [ 75%]
+app/tests/test_service.py::test_list_filters_match_sql PASSED            [ 87%]
+app/tests/test_service.py::test_cancel_revokes_points PASSED             [100%]
+
+============================== 8 passed in 0.15s ===============================

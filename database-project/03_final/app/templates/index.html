@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block body %}
+<form class="card row" method="get"><input type="hidden" name="as" value="{{ g.me }}">
+<input name="q" placeholder="상품명 검색" value="{{ a.get('q','') }}">
+<select name="parent"><option value="">전체 분류</option>{% for c in cats %}<option value="{{ c.category_id }}" {% if a.get('parent')|string == c.category_id|string %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
+<select name="type"><option value="">모든 거래 방식</option>{% for k,v in TYPE_KO.items() %}<option value="{{k}}" {% if a.get('type')==k %}selected{% endif %}>{{v}}</option>{% endfor %}</select>
+<select name="sort">{% for k,v in [('latest','최신순'),('price_asc','낮은 가격순'),('price_desc','높은 가격순'),('wish','찜 많은 순')] %}<option value="{{k}}" {% if a.get('sort')==k %}selected{% endif %}>{{v}}</option>{% endfor %}</select>
+<button>검색</button><span class="muted">{{ items|length }}개 (판매중, 최대 30개)</span></form>
+<div class="grid">{% for i in items %}<div class="item">
+<span class="tag t-{{ i.trade_type }}">{{ TYPE_KO[i.trade_type] }}{% if i.trade_type=='DONATION' %} {{ i.donation_rate }}%{% endif %}</span>
+<div style="margin:6px 0"><a href="/items/{{ i.item_id }}?as={{ g.me }}">{{ i.title }}</a></div>
+<div class="price">{{ "{:,}".format(i.price) }}원</div>
+<div class="muted">{{ i.parent_category }} › {{ i.category }} · {{ i.seller }} · 찜 {{ i.wish_cnt }}{% if i.donation_org %} · {{ i.donation_org }}{% endif %}</div>
+</div>{% endfor %}</div>{% endblock %}

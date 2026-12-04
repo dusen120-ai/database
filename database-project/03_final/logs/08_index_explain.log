@@ -1,0 +1,157 @@
+SET
+INSERT 0 100000
+INSERT 0 5000
+ALTER TABLE
+INSERT 0 500000
+ALTER TABLE
+ANALYZE
+ 상품수 | 메시지수 
+--------+----------
+ 100700 |   503876
+
+##### E1. 카테고리 필터 + 판매중 + 최신순 20개 (상품 목록 화면)
+--- (a) 3차 인덱스 (category_id, status, created_at DESC)
+                                              QUERY PLAN                                               
+-------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.016..0.045 rows=20 loops=1)
+   ->  Index Scan using idx_item_cat_status_created on item (actual time=0.015..0.042 rows=20 loops=1)
+         Index Cond: ((category_id = 9) AND ((status)::text = 'ON_SALE'::text))
+ Planning Time: 0.152 ms
+ Execution Time: 0.057 ms
+
+BEGIN
+DROP INDEX
+CREATE INDEX
+--- (b) 중간 보고서 시점 인덱스 (category_id, status) + (created_at)
+                                          QUERY PLAN                                           
+-----------------------------------------------------------------------------------------------
+ Limit (actual time=0.033..0.166 rows=20 loops=1)
+   ->  Index Scan using idx_item_created_at on item (actual time=0.032..0.164 rows=20 loops=1)
+         Filter: ((category_id = 9) AND ((status)::text = 'ON_SALE'::text))
+         Rows Removed by Filter: 535
+ Planning Time: 0.183 ms
+ Execution Time: 0.180 ms
+
+DROP INDEX
+DROP INDEX
+--- (c) 인덱스 없음
+                                    QUERY PLAN                                    
+----------------------------------------------------------------------------------
+ Limit (actual time=7.247..7.250 rows=20 loops=1)
+   ->  Sort (actual time=7.246..7.248 rows=20 loops=1)
+         Sort Key: created_at DESC
+         Sort Method: top-N heapsort  Memory: 27kB
+         ->  Seq Scan on item (actual time=0.007..6.881 rows=3360 loops=1)
+               Filter: ((category_id = 9) AND ((status)::text = 'ON_SALE'::text))
+               Rows Removed by Filter: 97340
+ Planning Time: 0.055 ms
+ Execution Time: 7.266 ms
+
+ROLLBACK
+##### E2. 채팅방 하나의 대화를 시간순으로 (채팅 화면)
+--- (a) 인덱스 (room_id, sent_at)
+                                            QUERY PLAN                                             
+---------------------------------------------------------------------------------------------------
+ Index Scan using idx_chat_message_room on chat_message (actual time=0.011..0.025 rows=87 loops=1)
+   Index Cond: (room_id = 839)
+ Planning Time: 0.043 ms
+ Execution Time: 0.033 ms
+
+BEGIN
+DROP INDEX
+--- (b) 인덱스 없음
+                                        QUERY PLAN                                        
+------------------------------------------------------------------------------------------
+ Gather Merge (actual time=17.521..20.062 rows=87 loops=1)
+   Workers Planned: 2
+   Workers Launched: 2
+   ->  Sort (actual time=8.076..8.079 rows=29 loops=3)
+         Sort Key: sent_at
+         Sort Method: quicksort  Memory: 29kB
+         Worker 0:  Sort Method: quicksort  Memory: 25kB
+         Worker 1:  Sort Method: quicksort  Memory: 25kB
+         ->  Parallel Seq Scan on chat_message (actual time=3.372..8.042 rows=29 loops=3)
+               Filter: (room_id = 839)
+               Rows Removed by Filter: 167930
+ Planning Time: 0.041 ms
+ Execution Time: 20.078 ms
+
+ROLLBACK
+##### E3. 제목 부분 검색 ILIKE : 3차에 추가한 trigram GIN 인덱스 (예상 행 수를 보기 위해 COSTS 표시)
+--- (a) 결과가 적은 검색어: 냉장고 4242
+                                                           QUERY PLAN                                                           
+--------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on item  (cost=1896.67..1934.23 rows=10 width=25) (actual time=2.979..2.980 rows=1 loops=1)
+   Recheck Cond: ((title)::text ~~* '%냉장고 4242%'::text)
+   Heap Blocks: exact=1
+   ->  Bitmap Index Scan on idx_item_title_trgm  (cost=0.00..1896.67 rows=10 width=0) (actual time=2.965..2.966 rows=1 loops=1)
+         Index Cond: ((title)::text ~~* '%냉장고 4242%'::text)
+ Planning Time: 0.213 ms
+ Execution Time: 2.998 ms
+
+--- (b) 결과가 많은 검색어: 냉장고 9 (약 1,400건)
+                                               QUERY PLAN                                                
+---------------------------------------------------------------------------------------------------------
+ Seq Scan on item  (cost=0.00..2626.75 rows=1012 width=25) (actual time=0.012..33.889 rows=1389 loops=1)
+   Filter: ((title)::text ~~* '%냉장고 9%'::text)
+   Rows Removed by Filter: 99311
+ Planning Time: 0.103 ms
+ Execution Time: 33.935 ms
+
+BEGIN
+DROP INDEX
+--- (c) 인덱스 없음: 냉장고 4242
+                                             QUERY PLAN                                              
+-----------------------------------------------------------------------------------------------------
+ Seq Scan on item  (cost=0.00..2626.75 rows=10 width=25) (actual time=14.943..34.796 rows=1 loops=1)
+   Filter: ((title)::text ~~* '%냉장고 4242%'::text)
+   Rows Removed by Filter: 100699
+ Planning Time: 0.105 ms
+ Execution Time: 34.811 ms
+
+ROLLBACK
+BEGIN
+SET
+--- (d) 참고: (b)에서 순차 스캔을 막고 인덱스를 강제로 쓰게 한 경우
+                                                             QUERY PLAN                                                              
+-------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on item  (cost=1875.81..3215.00 rows=1012 width=25) (actual time=1.943..2.616 rows=1389 loops=1)
+   Recheck Cond: ((title)::text ~~* '%냉장고 9%'::text)
+   Heap Blocks: exact=155
+   ->  Bitmap Index Scan on idx_item_title_trgm  (cost=0.00..1875.56 rows=1012 width=0) (actual time=1.917..1.918 rows=1389 loops=1)
+         Index Cond: ((title)::text ~~* '%냉장고 9%'::text)
+ Planning Time: 0.150 ms
+ Execution Time: 2.671 ms
+
+ROLLBACK
+##### E4. 인덱스의 비용: 상품 1만 건 INSERT 시간 (인덱스 전체 vs 인덱스 최소)
+Timing is on.
+BEGIN
+Time: 0.036 ms
+INSERT 0 10000
+Time: 213.397 ms
+ROLLBACK
+Time: 0.455 ms
+BEGIN
+Time: 0.086 ms
+DROP INDEX
+Time: 0.266 ms
+DROP INDEX
+Time: 0.205 ms
+DROP INDEX
+Time: 0.105 ms
+DROP INDEX
+Time: 0.101 ms
+INSERT 0 10000
+Time: 129.828 ms
+ROLLBACK
+Time: 0.189 ms
+Timing is off.
+           인덱스            |  크기   
+-----------------------------+---------
+ idx_item_cat_status_created | 7248 kB
+ idx_item_title_trgm         | 6984 kB
+ idx_item_created_at         | 4056 kB
+ item_pkey                   | 2672 kB
+ idx_item_seller             | 1208 kB
+

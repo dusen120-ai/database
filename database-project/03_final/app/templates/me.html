@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block body %}
+<div class="card row" style="gap:28px"><div><div class="muted">포인트 잔액</div><div class="price" style="font-size:22px">{{ "{:,}".format(g.me_info.balance) }}P</div></div>
+<div><div class="muted">누적 적립 / 사용</div><div>{{ "{:,}".format(g.me_info.total_earned) }}P / {{ "{:,}".format(g.me_info.total_used) }}P</div></div>
+<div><div class="muted">받은 후기 평점</div><div>{{ g.me_info.avg_rating or '신규' }} ({{ g.me_info.review_cnt }}개)</div></div></div>
+<div class="card"><h2>리워드 교환</h2><table><tr><th>리워드</th><th>제휴처</th><th>필요 포인트</th><th>재고</th><th></th></tr>
+{% for r in rewards %}<tr><td>{{ r.name }}</td><td>{{ r.partner_name }}</td><td>{{ r.required_point }}P</td><td>{{ r.stock }}</td>
+<td><form method="post" action="/rewards/{{ r.reward_id }}/exchange"><input type="hidden" name="as" value="{{ g.me }}"><button>교환</button></form></td></tr>{% endfor %}</table></div>
+<div class="card"><h2>포인트 내역 (원장)</h2><table><tr><th>일시</th><th>사유</th><th>변동</th><th>근거</th></tr>
+{% for h in hist %}<tr><td>{{ h.created_at.strftime('%Y-%m-%d %H:%M') }}</td><td>{{ REASON_KO[h.reason] }}</td><td>{{ '%+d'|format(h.amount) }}P</td><td>{% if h.trade_id %}거래 {{ h.trade_id }}{% else %}교환 {{ h.exchange_id }}{% endif %}</td></tr>{% endfor %}</table></div>
+<div class="card"><h2>내 상품 ({{ items|length }})</h2><table><tr><th>상품</th><th>방식</th><th>가격</th><th>상태</th></tr>
+{% for i in items %}<tr><td><a href="/items/{{ i.item_id }}?as={{ g.me }}">{{ i.title }}</a></td><td>{{ TYPE_KO[i.trade_type] }}</td><td>{{ "{:,}".format(i.price) }}</td><td>{{ STATUS_KO[i.status] }}</td></tr>{% endfor %}</table></div>
+{% endblock %}

@@ -1,0 +1,23 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>다시, 캠퍼스</title>
+<style>
+:root{--ink:#1f2a33;--sub:#6b7680;--line:#e3e7eb;--blue:#2F6B9A;--green:#3A9D7A;--orange:#E08A3C;--bg:#f6f7f8}
+*{box-sizing:border-box}body{margin:0;font-family:'Noto Sans KR',sans-serif;color:var(--ink);background:var(--bg);font-size:14px}
+header{background:#fff;border-bottom:1px solid var(--line);padding:12px 28px;display:flex;align-items:center;gap:24px}
+header b{font-size:18px}header a{color:var(--ink);text-decoration:none}header nav{display:flex;gap:16px;flex:1}
+.who{color:var(--sub);font-size:13px}main{max-width:1080px;margin:22px auto;padding:0 20px}
+.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:14px}
+table{width:100%;border-collapse:collapse}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--sub);font-weight:500;font-size:12px}
+.tag{display:inline-block;padding:1px 7px;border-radius:10px;font-size:12px;background:#eef2f5}
+.t-FREE{background:#e3f4ed;color:#23704f}.t-DONATION{background:#fbeede;color:#9a531a}.t-SALE{background:#e5eef6;color:#22557d}
+.flash{padding:10px 14px;border-radius:6px;margin-bottom:12px}.ok{background:#e3f4ed}.err{background:#fde8e6;color:#9b2c22}
+input,select,button{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:5px}button{background:var(--blue);color:#fff;border:0;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.item{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px}
+.item a{color:var(--ink);text-decoration:none;font-weight:500}.muted{color:var(--sub);font-size:12px}.price{font-weight:700;font-size:15px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}h2{font-size:16px;margin:0 0 10px}
+</style></head><body>
+<header><b>다시, 캠퍼스</b>
+<nav><a href="/?as={{ g.me }}">상품</a><a href="/me?as={{ g.me }}">마이페이지</a><a href="/dashboard?as={{ g.me }}">통계</a></nav>
+<span class="who">현재 사용자: {{ g.me_info.nickname }} ({{ g.me_info.dept_name }}) · {{ "{:,}".format(g.me_info.balance) }}P</span></header>
+<main>
+{% for cat, msg in get_flashed_messages(with_categories=true) %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
+{% block body %}{% endblock %}</main></body></html>

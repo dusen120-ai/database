@@ -1,0 +1,60 @@
+=== 무결성·업무 규칙 테스트 결과
+ no | result |                         name                         | 기대  |                                실제                                
+----+--------+------------------------------------------------------+-------+--------------------------------------------------------------------
+  1 | PASS   | I01 학교 메일이 아닌 가입                            | 23514 | 23514 new row for relation "member" violates check constraint "mem
+  2 | PASS   | I02 이메일 중복 가입                                 | 23505 | 23505 duplicate key value violates unique constraint "member_email
+  3 | PASS   | I03 없는 학과로 가입                                 | 23503 | 23503 insert or update on table "member" violates foreign key cons
+  4 | PASS   | I04 무료 나눔인데 가격 5000원                        | 23514 | 23514 new row for relation "item" violates check constraint "ck_it
+  5 | PASS   | I05 기부 연계인데 기부처 없음                        | 23514 | 23514 new row for relation "item" violates check constraint "ck_it
+  6 | PASS   | I06 기부 비율 120%                                   | 23514 | 23514 new row for relation "item" violates check constraint "ck_it
+  7 | PASS   | I07 일반 판매인데 기부처 지정                        | 23514 | 23514 new row for relation "item" violates check constraint "ck_it
+  8 | PASS   | I08 음수 가격                                        | 23514 | 23514 new row for relation "item" violates check constraint "ck_it
+  9 | PASS   | I09 정의되지 않은 상태값 DELETED                     | 23514 | 23514 new row for relation "item" violates check constraint "ck_it
+ 10 | PASS   | I10 정상: 기부 연계 30%                              | 성공  | 성공
+ 11 | PASS   | I11 카테고리가 자기 자신을 부모로                    | 23514 | 23514 new row for relation "category" violates check constraint "c
+ 12 | PASS   | I12 같은 상품 중복 찜                                | 23505 | 23505 duplicate key value violates unique constraint "wishlist_pke
+ 13 | PASS   | I13 같은 상품·구매자로 채팅방 2개                    | 23505 | 23505 duplicate key value violates unique constraint "chat_room_it
+ 14 | PASS   | I14 빈 메시지(공백만)                                | 23514 | 23514 채팅방 당사자만 메시지를 보낼 수 있습니다
+ 15 | PASS   | I15 상품 삭제 시 이미지·찜 함께 삭제(CASCADE)        | 성공  | 성공
+ 16 | PASS   | I16 거래 기록이 있는 상품 삭제                       | 23503 | 23503 update or delete on table "item" violates foreign key constr
+ 17 | PASS   | I17 같은 상품에 진행중 거래 2건                      | 23505 | 23505 duplicate key value violates unique constraint "uq_trade_ite
+ 18 | PASS   | I18 별점 6점                                         | 23514 | 23514 new row for relation "review" violates check constraint "rev
+ 19 | PASS   | I19 자기 자신에게 후기                               | 23514 | 23514 new row for relation "review" violates check constraint "rev
+ 20 | PASS   | I20 같은 거래에 같은 사람이 후기 2번                 | 23505 | 23505 duplicate key value violates unique constraint "review_trade
+ 21 | PASS   | I21 거래 1건에 기부 2건                              | 23505 | 23505 duplicate key value violates unique constraint "donation_tra
+ 22 | PASS   | I22 기부액 0원                                       | 23514 | 23514 new row for relation "donation" violates check constraint "d
+ 23 | PASS   | I23 대상 없는 신고                                   | 23514 | 23514 new row for relation "report" violates check constraint "rep
+ 24 | PASS   | I24 처리완료인데 처리시각 없음                       | 23514 | 23514 new row for relation "report" violates check constraint "rep
+ 25 | PASS   | I25 근거(거래) 없는 적립                             | 23514 | 23514 new row for relation "point_history" violates check constrai
+ 26 | PASS   | I26 사용인데 + 금액                                  | 23514 | 23514 new row for relation "point_history" violates check constrai
+ 27 | PASS   | I27 같은 거래로 같은 적립 2번                        | 23505 | 23505 duplicate key value violates unique constraint "uq_point_tra
+ 28 | PASS   | I28 리워드 재고 음수                                 | 23514 | 23514 new row for relation "reward" violates check constraint "rew
+ 29 | PASS   | F01 판매자가 자기 상품 구매                          | P0001 | P0001 판매자는 자신의 상품을 구매할 수 없습니다
+ 30 | PASS   | F02 이미 팔린 상품 재확정                            | P0001 | P0001 이미 거래가 끝난 상품입니다 (status=SOLD)
+ 31 | PASS   | F03 무료 나눔을 3000원에 거래                        | P0001 | P0001 무료 나눔 상품은 최종 가격이 0원이어야 합니다
+ 32 | PASS   | F04 거래 당사자가 아닌 사람이 후기                   | P0001 | P0001 거래 당사자만 후기를 쓸 수 있습니다
+ 33 | PASS   | F05 포인트 부족한 회원의 교환                        | P0001 | P0001 포인트가 부족합니다 (잔액 0, 필요 800)
+ 34 | PASS   | G01 채팅방 당사자가 아닌 회원이 메시지 작성          | 23514 | 23514 채팅방 당사자만 메시지를 보낼 수 있습니다
+ 35 | PASS   | G02 함수를 거치지 않고 판매자=구매자 거래 INSERT     | 23514 | 23514 판매자는 자신의 상품을 구매할 수 없습니다
+ 36 | PASS   | G03 비활성 기부처를 새 상품에 지정                   | 23514 | 23514 비활성 기부처는 지정할 수 없습니다
+ 37 | PASS   | G04 정상: 비활성 기부처의 기존 상품 제목 수정은 허용 | 성공  | 성공
+ 38 | PASS   | G05 판매자가 자기 상품에 채팅방 개설                 | 23514 | 23514 자기 상품에는 채팅방을 열 수 없습니다
+ 39 | PASS   | R01 예약중인데 예약 구매자 없음                      | 23514 | 23514 new row for relation "item" violates check constraint "ck_it
+ 40 | PASS   | R02 판매완료인데 예약 구매자가 남아 있음             | 23514 | 23514 new row for relation "item" violates check constraint "ck_it
+ 41 | PASS   | R03 회수(REVOKE)인데 + 금액                          | 23514 | 23514 new row for relation "point_history" violates check constrai
+ 42 | PASS   | F06 판매자가 아닌 회원이 예약                        | P0001 | P0001 판매자만 예약을 걸 수 있습니다
+ 43 | PASS   | F07 채팅한 적 없는 회원에게 예약                     | P0001 | P0001 이 상품으로 채팅한 구매자만 예약할 수 있습니다
+ 44 | PASS   | F08 다른 구매자에게 예약된 상품을 확정               | P0001 | P0001 다른 구매자에게 예약된 상품입니다
+ 45 | PASS   | F09 정상: 예약한 구매자가 확정                       | 성공  | 성공
+ 46 | PASS   | F10 판매 상품을 0원에 확정                           | P0001 | P0001 판매 상품의 최종 가격은 0원보다 커야 합니다
+ 47 | PASS   | P01 앱 계정이 trade에 직접 INSERT                    | 42501 | 42501 permission denied for table trade
+ 48 | PASS   | P02 앱 계정이 포인트를 직접 적립                     | 42501 | 42501 permission denied for table point_history
+ 49 | PASS   | P03 앱 계정이 상품 상태를 SOLD로 직접 변경           | 42501 | 42501 permission denied for table item
+ 50 | PASS   | P04 앱 계정이 리워드 재고 변경                       | 42501 | 42501 permission denied for table reward
+ 51 | PASS   | P05 정상: 앱 계정이 함수로 거래 확정                 | 성공  | 성공
+ 52 | PASS   | P06 정상: 앱 계정이 상품 등록(상태는 기본값 ON_SALE) | 성공  | 성공
+
+ result | count 
+--------+-------
+ PASS   |    52
+

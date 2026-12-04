@@ -1,0 +1,196 @@
+SET
+=== T1. 기부 연계 판매 전체 흐름: 등록 → 거래 확정 → 구매자 후기 → 포인트 적립 → 리워드 교환
+BEGIN
+INSERT 0 1
+-- (1) 18,000원에 거래 확정 → 기부액 = 18000 × 30% = 5,400원이어야 함
+ 상품상태 | final_price | 기부액 |    기부처     
+----------+-------------+--------+---------------
+ SOLD     |       18000 |   5400 | 관악 푸드뱅크
+
+-- (2) 판매자 후기만 있을 때는 포인트가 생기면 안 됨
+ review_id 
+-----------
+       473
+
+ 적립건수 
+----------
+        0
+
+-- (3) 구매자 후기 등록 → 판매자에게 기부액의 10% = 540P 적립
+ review_id 
+-----------
+       474
+
+ member_id | amount |  reason  
+-----------+--------+----------
+         5 |    540 | DONATION
+
+-- (4) 판매자 잔액 확인 후 아메리카노 쿠폰(300P) 교환 → 잔액 −300, 재고 −1
+ 교환전잔액 
+------------
+        540
+
+ 교환전재고 
+------------
+         43
+
+ exchange_id 
+-------------
+          69
+
+ 교환후잔액 
+------------
+        240
+
+ 교환후재고 
+------------
+         42
+
+ROLLBACK
+=== T2. 원자성: 거래 확정의 "마지막 단계"(기부 INSERT)에서 오류가 나면 앞 단계(trade INSERT, item UPDATE)도 취소되는가
+-- 실험용으로 기부액 1,000원 미만만 허용하는 임시 CHECK를 걸고, 기부액 2,000원이 나오는 거래를 확정
+BEGIN
+INSERT 0 1
+ALTER TABLE
+SAVEPOINT
+psql:sql/06_transaction_tests.sql:43: ERROR:  new row for relation "donation" violates check constraint "tmp_force_fail"
+DETAIL:  Failing row contains (107, 345, 1, 5, 2000, 2026-12-04 18:25:16.516296).
+CONTEXT:  SQL statement "INSERT INTO donation(trade_id, org_id, member_id, amount)
+            VALUES (v_trade, v_item.org_id, v_item.seller_id, v_amt)"
+PL/pgSQL function confirm_trade(integer,integer,integer,integer) line 36 at SQL statement
+ROLLBACK
+-- 결과: 상품은 ON_SALE 그대로, 거래·기부 0건이어야 함
+       title        | status  | 거래건수 | 기부건수 
+--------------------+---------+----------+----------
+ [T2] 원자성 테스트 | ON_SALE |        0 |        0
+
+ROLLBACK
+=== T3. 거래 취소 후 다른 구매자와 재거래 (1차 설계의 trade.item_id UNIQUE로는 실패하던 시나리오)
+BEGIN
+INSERT 0 1
+ cancel_trade 
+--------------
+ 
+
+ trade_id | buyer_id | final_price |  status  | 기부액 
+----------+----------+-------------+----------+--------
+      346 |        6 |       30000 | CANCELED |       
+      347 |        7 |       28000 | DONE     |   2800
+
+ROLLBACK
+-- [비교] 1차 설계(item_id UNIQUE)로 되돌려 같은 시나리오 실행 → 재거래에서 오류
+--   (3차 샘플 데이터에는 이미 취소 후 재거래된 상품이 있어, 비교 전에 그 이력을 트랜잭션 안에서만 지움)
+ item_id | 거래이력수 
+---------+------------
+     323 |          2
+     539 |          2
+
+BEGIN
+DELETE 4
+DELETE 7
+DELETE 6
+DROP INDEX
+ALTER TABLE
+INSERT 0 1
+ cancel_trade 
+--------------
+ 
+
+psql:sql/06_transaction_tests.sql:78: ERROR:  duplicate key value violates unique constraint "trade_item_id_key"
+DETAIL:  Key (item_id)=(712) already exists.
+CONTEXT:  SQL statement "INSERT INTO trade(item_id, buyer_id, spot_id, final_price)
+    VALUES (p_item, p_buyer, p_spot, p_final_price)
+    RETURNING trade_id"
+PL/pgSQL function confirm_trade(integer,integer,integer,integer) line 26 at SQL statement
+ROLLBACK
+=== T4. [3차] 포인트가 지급된 거래의 취소 → 회수(REVOKE) 원장 기록
+BEGIN
+INSERT 0 1
+ write_review 
+--------------
+          475
+
+ 취소전잔액 
+------------
+        100
+
+ cancel_trade 
+--------------
+ 
+
+   reason   | amount 
+------------+--------
+ FREE_SHARE |    100
+ REVOKE     |   -100
+
+ 취소후잔액 
+------------
+          0
+
+ 상품상태 
+----------
+ ON_SALE
+
+ROLLBACK
+-- T4-b. 받은 포인트를 이미 써서 잔액이 부족하면 취소 거부 (잔액이 음수가 되는 것을 막는 정책)
+BEGIN
+INSERT 0 1
+INSERT 0 1
+ write_review 
+--------------
+          476
+
+ exchange_reward 
+-----------------
+              70
+
+psql:sql/06_transaction_tests.sql:103: ERROR:  판매자가 포인트를 이미 사용해 회수할 수 없습니다 (잔액 200, 회수 1000), 관리자 처리 필요
+CONTEXT:  PL/pgSQL function cancel_trade(integer) line 17 at RAISE
+ROLLBACK
+=== T6. [3차] 채팅 → 예약 → 다른 구매자 확정 시도(거부) → 예약자 확정
+BEGIN
+INSERT 0 1
+INSERT 0 1
+ reserve_item 
+--------------
+ 
+
+  status  | reserved_buyer_id 
+----------+-------------------
+ RESERVED |                 6
+
+SAVEPOINT
+psql:sql/06_transaction_tests.sql:115: ERROR:  다른 구매자에게 예약된 상품입니다
+CONTEXT:  PL/pgSQL function confirm_trade(integer,integer,integer,integer) line 14 at RAISE
+ROLLBACK
+ status | reserved_buyer_id | buyer_id | final_price 
+--------+-------------------+----------+-------------
+ SOLD   |                   |        6 |       19000
+
+ROLLBACK
+=== T7. [3차] 기부 적립 상한: 맥북 500,000원 × 50% 기부 = 250,000원 → 10%는 25,000P지만 1,000P만 적립
+BEGIN
+INSERT 0 1
+ write_review 
+--------------
+          477
+
+ 기부액 | 적립포인트 
+--------+------------
+ 250000 |       1000
+
+ROLLBACK
+=== T5. 데이터 정합성 점검 쿼리 (0건이어야 정상)
+                       점검                        | 건수 
+---------------------------------------------------+------
+ 판매완료인데 유효 거래가 없는 상품                |    0
+ 기부 연계 거래인데 기부 내역 없음                 |    0
+ 기부액 ≠ 최종가 × 기부비율                        |    0
+ 잔액이 음수인 회원                                |    0
+ 교환 기록과 차감 기록 불일치                      |    0
+ 구매자 후기 없이 지급된 포인트                    |    0
+ [3차] 취소됐는데 지급 포인트가 회수되지 않은 거래 |    0
+ [3차] 거래 1건 적립이 상한(1,000P) 초과           |    0
+ [3차] 예약자가 그 상품으로 채팅한 적 없음         |    0
+ [3차] 리워드 재고 + 교환 수 ≠ 처음 재고           |    0
+
